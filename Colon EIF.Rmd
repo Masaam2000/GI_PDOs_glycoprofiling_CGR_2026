@@ -1,0 +1,252 @@
+---
+title: "Colon EIF"
+output: html_document
+date: "2025-05-13"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = "/Users/zdc476/Desktop/PhD/Glycomics experiments/Glucotypes meeting (Jose colon NM, EIF)")
+```
+
+```{r Load libraries}
+library(readxl)
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library(stringr)
+library(igraph)
+library(ggraph)
+```
+
+```{r Set the working directory}
+setwd("/Users/zdc476/Desktop/PhD/Glycomics experiments/Glucotypes meeting (Jose colon NM, EIF)")
+```
+
+```{r Load data with Noortje's prameters}
+raw_data <- read_csv2("110625 - Colon EIF samples (José) - RAW.csv")
+
+# Change the column names
+raw_data <- raw_data %>%
+  rename(Glycan = Peptide,
+         `Glycan Name` = Protein)
+```
+
+```{r FUNCTION 1: turn character values into integers}
+integer_values <- function(data) {
+  data <- data %>%
+    mutate(
+      `Average Mass Error PPM` = gsub(",", ".", `Average Mass Error PPM`),
+      `Isotope Dot Product` = gsub(",", ".", `Isotope Dot Product`),
+      `Area` = gsub(",", ".", `Area`),
+      `Average Mass Error PPM` = as.numeric(`Average Mass Error PPM`),
+      `Isotope Dot Product` = as.numeric(`Isotope Dot Product`),
+      `Area` = as.numeric(`Area`)
+    )
+}
+
+integer_raw_data <- integer_values(raw_data)
+```
+
+```{r FUNCTION 2: filter idot, PPM}
+filter_quality <- function(data) {
+  data <- data %>%
+    filter(
+      `Isotope Dot Product` > 0.8,
+      `Average Mass Error PPM` > -1.5,
+      `Average Mass Error PPM` < 1.5
+    )
+}
+
+filtered_quality_data <- filter_quality(integer_raw_data)
+```
+
+```{r FUNCTION 3: Choose molecule1 (MS2 data) and delete precursor fragment ions}
+MS2_data_filtering <- function(data) {
+  data <- data %>%
+    filter(
+      `Glycan Name` == "molecules1",
+      !str_detect(`Fragment Ion`, "^precursor( \\[M\\+\\d\\])?$"),
+      str_detect(`Fragment Ion`, "H|N|F|S|Su")
+    )
+}
+
+MS2_data <- MS2_data_filtering(filtered_quality_data)
+```
+
+```{r FUNCTION 4: label the glycan }
+glycan_labeling <- function(data) {
+  data <- data %>%
+    mutate(
+      FragmentType = case_when(
+        str_detect(`Fragment Ion`, "^AB") ~ "Anchor",
+        str_detect(`Fragment Ion`, "H|N|F|S|Su") ~ "Glycan",
+        TRUE ~ "Other"
+      )
+    )
+}
+
+MS2_data_labeled <- glycan_labeling(MS2_data)
+```
+
+```{r FUNCTION 5: fragment composition break-down}
+fragment_composition <- function(data) {
+  data <- data %>%
+    mutate(
+      Hex = case_when(
+        str_detect(`Fragment Ion`, "H\\d+") ~ str_remove(str_extract(`Fragment Ion`, "H\\d+"), "H") %>% as.integer(),
+        str_detect(`Fragment Ion`, "H") ~ 1L,
+        TRUE ~ 0L
+      ),
+      HexNAc = case_when(
+        str_detect(`Fragment Ion`, "N\\d+") ~ str_remove(str_extract(`Fragment Ion`, "N\\d+"), "N") %>% as.integer(),
+        str_detect(`Fragment Ion`, "N") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Fuc = case_when(
+        str_detect(`Fragment Ion`, "F\\d+") ~ str_remove(str_extract(`Fragment Ion`, "F\\d+"), "F") %>% as.integer(),
+        str_detect(`Fragment Ion`, "F") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Sia = case_when(
+        str_detect(`Fragment Ion`, "S(?!u)\\d+") ~ str_remove(str_extract(`Fragment Ion`, "S(?!u)\\d+"), "S") %>% as.integer(),
+        str_detect(`Fragment Ion`, "S(?!u)") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Sulf = case_when(
+        str_detect(`Fragment Ion`, "Su\\d+") ~ str_remove(str_extract(`Fragment Ion`, "Su\\d+"), "Su") %>% as.integer(),
+        str_detect(`Fragment Ion`, "Su") ~ 1L,
+        TRUE ~ 0L
+      )
+    )
+}
+
+MS2_data_fragment_composition <- fragment_composition(MS2_data_labeled)
+```
+
+```{r FUNCTION 6: glycan composition break-down}
+glycan_composition <- function(data) {
+  data %>%
+    mutate(
+      Glycan_Hex = case_when(
+        str_detect(Glycan, "H\\d+") ~ str_remove(str_extract(Glycan, "H\\d+"), "H") %>% as.integer(),
+        str_detect(Glycan, "H") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Glycan_HexNAc = case_when(
+        str_detect(Glycan, "N\\d+") ~ str_remove(str_extract(Glycan, "N\\d+"), "N") %>% as.integer(),
+        str_detect(Glycan, "N") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Glycan_Fuc = case_when(
+        str_detect(Glycan, "F\\d+") ~ str_remove(str_extract(Glycan, "F\\d+"), "F") %>% as.integer(),
+        str_detect(Glycan, "F") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Glycan_Sia = case_when(
+        str_detect(Glycan, "S(?!u)\\d+") ~ str_remove(str_extract(Glycan, "S(?!u)\\d+"), "S") %>% as.integer(),
+        str_detect(Glycan, "S(?!u)") ~ 1L,
+        TRUE ~ 0L
+      ),
+      Glycan_Sulf = case_when(
+        str_detect(Glycan, "Su\\d+") ~ str_remove(str_extract(Glycan, "Su\\d+"), "Su") %>% as.integer(),
+        str_detect(Glycan, "Su") ~ 1L,
+        TRUE ~ 0L
+      )
+    )
+}
+
+MS2_data_fragment_glycan_composition <- glycan_composition(MS2_data_fragment_composition)
+```
+
+```{r FUNCTION 7: validate the the fragment composition matches the peptide composition totally or partially}
+validate_fragment_glycan_match <- function(data) {
+  data %>%
+    filter(
+      Hex <= Glycan_Hex,
+      HexNAc <= Glycan_HexNAc,
+      Fuc <= Glycan_Fuc,
+      Sia <= Glycan_Sia,
+      Sulf <= Glycan_Sulf
+    )
+}
+
+MS2_data_validated <- validate_fragment_glycan_match(MS2_data_fragment_glycan_composition)
+```
+
+```{r FUNCTION 8: Identify buildable glycans}
+identify_buildable_glycans <- function(data) {
+  summary <- data %>%
+    group_by(Glycan) %>%
+    summarise(
+      n_anchor = sum(FragmentType == "Anchor"),
+      n_glycan = sum(FragmentType == "Glycan"),
+      .groups = "drop"
+    ) %>%
+    mutate(can_build = n_anchor >= 1 & n_glycan >= 2)
+
+  buildable <- filter(summary, can_build)$Glycan
+  discarded <- filter(summary, !can_build)$Glycan
+
+  list(buildable = buildable, discarded = discarded)
+}
+
+buildable_glycans <- identify_buildable_glycans(MS2_data_validated)
+```
+
+```{r FUNCTION 9: Filter the data so we only have MS1 dat (molecules2), and also buildable peptides}
+MS1_data_filtering <- function(data) {
+  data <- data %>%
+    filter(
+      `Glycan Name` == "molecules2",
+      `Glycan` %in% buildable_glycans$buildable,
+      `Fragment Ion` == "precursor"
+    )
+}
+
+MS1_data <- MS1_data_filtering(filtered_quality_data)
+```
+
+```{r Combine all samples into one}
+# Combine all MS1 data into a single dataset
+combined_data <- MS1_data %>%
+  fragment_composition() %>%
+  glycan_composition() %>%
+  validate_fragment_glycan_match()
+```
+
+```{r Plot combined relative glycan abundance}
+plot_combined_glycan_abundance <- function(data, remove_outlier = FALSE) {
+  df <- data
+
+  # Optional: remove outlier
+  if (remove_outlier) {
+    df <- df %>% filter(Glycan != "N1F2S1")
+  }
+
+  # Step 1: Sum area per glycan across ALL data
+  df_total <- df %>%
+    group_by(Glycan) %>%
+    summarise(
+      TotalArea = sum(Area, na.rm = TRUE),
+      .groups = "drop"
+    )
+
+  # Step 2: Normalize globally (so total = 100%)
+  total_area_sum <- sum(df_total$TotalArea, na.rm = TRUE)
+  df_total <- df_total %>%
+    mutate(RelativeAbundance = (TotalArea / total_area_sum) * 100)
+
+  # Step 3: Plot
+  ggplot(df_total, aes(x = Glycan, y = RelativeAbundance)) +
+    geom_col(fill = "#89CFF0", width = 0.7) +
+    labs(
+      title = "Relative Glycan Abundance (All Samples Combined) Colon EIF",
+      x = "Glycan",
+      y = "Relative Abundance (%)"
+    ) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+plot_combined_glycan_abundance(combined_data)
+```

@@ -10,23 +10,25 @@ R code and supporting files for the manuscript:
 
 ## About the study
 
-We profiled patient-derived organoids (PDOs) from human stomach, jejunum and colon. Each was grown in maintenance (N) and lineage-commitment (LC) medium. We used mass spectrometry-based proteomics, O-glycomics and N-glycomics.
+We profiled patient-derived organoids (PDOs) from human stomach, jejunum and colon. Each was grown in maintenance (N) and lineage-commitment (LC) medium. We used mass spectrometry-based proteomics, O-glycomics and N-glycomics, together with lectin staining and public single-cell RNA-seq data.
 
 - Proteomics showed that the PDOs keep their regional epithelial identity.
-- O-GalNAc glycans differed by region. Gastric PDOs had more short, fucosylated glycans. Intestinal PDOs had more sialylated and longer core-2 glycans.
+- O-GalNAc glycans differed by region. Gastric PDOs had more short, fucosylated glycans. Intestinal PDOs had more sialylated and longer core-2 glycans. Mature core-3 glycans from the colon were poorly represented.
 - N-glycan profiles were strongly affected by leftover Matrigel.
+
+This repository matches the revised manuscript version of 24 November 2026.
 
 ## Repository contents
 
 | Folder / file | What it contains | Figures |
 |---|---|---|
 | `1. Proteomics (R)/` | `Proteomics_analysis.R`, input reports and gene lists | Fig. 1c–e, Fig. 4b, Suppl. Fig. 1a, c, d |
-| `2. O-glycomics (R)/` | `Oglycans_analysis_classification.R` | Fig. 2, Fig. 3b |
-| `3. N-glycomics (R)/` | `Nglycans_analysis_classification.R` | Fig. 4d–e, Fig. 5 |
+| `2. O-glycomics (R)/` | `Oglycans_analysis_classification.R` | Fig. 2b, c, e, Fig. 3b, Suppl. Fig. 2a, b |
+| `3. N-glycomics (R)/` | `Nglycans_analysis_classification.R` | Fig. 4d–e, Fig. 5a, c–e, Suppl. Fig. 3b–d |
 | `4. Skyline Exports (sky)/` | Skyline documents with the curated O- and N-glycan transition lists | Input for the glycomics |
 | `mirage_filled_JosePires_GI_PDO_glycomics.xlsx` | MIRAGE checklist (sample prep, LC, MS) for the glycomics data | – |
 
-Each analysis folder has its own README (`README_*.txt`). It lists the input files, the settings, the processing steps and the outputs. Please read it before running a script.
+Each analysis folder has its own README (`README_*.txt`). It lists the input files, the settings, the processing steps and the outputs. Please read it before running a script. The glycomics READMEs call the scripts `Oglycans_analysis.R` and `Nglycans_analysis.R`. These are the same scripts as the `*_classification.R` files in this repository.
 
 ## How to run
 
@@ -63,7 +65,7 @@ Notes:
 - Glycomics raw data: GlycoPOST, **GPST000721**
 - Processed glycan lists, transition lists and supplementary tables: Supplementary Data of the manuscript
 
-Native-tissue single-cell RNA-seq panels, microscopy and flow cytometry are not part of this repository. Final graph formatting was done in GraphPad Prism 8.4.2.
+Native-tissue single-cell RNA-seq panels, microscopy and lectin flow cytometry are not part of this repository. Structure drawings and extracted-ion chromatograms (Suppl. Fig. 2d) were made outside R. Final graph formatting was done in GraphPad Prism 8.4.2.
 
 ## Contact
 
